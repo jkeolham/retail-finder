@@ -5,7 +5,6 @@
  */
 
 const MCP_ENDPOINT = 'https://mcp.aka.page/mcp';
-const DEFAULT_PIN = '4696';
 
 // ----------------- MCP Client -----------------
 class McpClient {
@@ -160,16 +159,11 @@ const mapMyGpsBtn = document.getElementById('map-my-gps-btn');
 const confirmMapBtn = document.getElementById('confirm-map-btn');
 const mapAddressDisplay = document.getElementById('map-address-display');
 
-// ----------------- PIN Auth & Migration -----------------
-// 기존 1234 버전에서 4696 버전으로 자동 마이그레이션
-const existingPin = localStorage.getItem('family_pin');
-if (!existingPin || existingPin === '1234') {
-  localStorage.setItem('family_pin', DEFAULT_PIN);
-}
-
+// ----------------- PIN Auth (Optional Local Lock) -----------------
 function checkAuth() {
+  const savedPin = localStorage.getItem('family_pin');
   const isAuth = localStorage.getItem('family_authenticated') === 'true';
-  if (!isAuth) {
+  if (savedPin && !isAuth) {
     pinModal.classList.remove('hidden');
     pinInput.focus();
   } else {
@@ -178,8 +172,8 @@ function checkAuth() {
 }
 
 pinSubmitBtn.addEventListener('click', () => {
-  const currentSavedPin = localStorage.getItem('family_pin') || DEFAULT_PIN;
-  if (pinInput.value === currentSavedPin) {
+  const currentSavedPin = localStorage.getItem('family_pin');
+  if (!currentSavedPin || pinInput.value === currentSavedPin) {
     localStorage.setItem('family_authenticated', 'true');
     pinModal.classList.add('hidden');
     pinError.classList.add('hidden');
@@ -194,13 +188,17 @@ pinInput.addEventListener('keyup', (e) => {
   if (e.key === 'Enter') pinSubmitBtn.click();
 });
 
-// Settings Modal (관리자 확인 기반 PIN 변경)
+// Settings Modal (기기별 선택적 PIN 잠금 설정/변경)
 settingsBtn.addEventListener('click', () => {
   currentPinInput.value = '';
   newPinInput.value = '';
   settingsError.classList.add('hidden');
   settingsModal.classList.remove('hidden');
-  currentPinInput.focus();
+  if (localStorage.getItem('family_pin')) {
+    currentPinInput.focus();
+  } else {
+    newPinInput.focus();
+  }
 });
 
 closeSettingsBtn.addEventListener('click', () => {
@@ -208,13 +206,13 @@ closeSettingsBtn.addEventListener('click', () => {
 });
 
 savePinBtn.addEventListener('click', () => {
-  const currentSavedPin = localStorage.getItem('family_pin') || DEFAULT_PIN;
+  const currentSavedPin = localStorage.getItem('family_pin');
   const currentInput = currentPinInput.value.trim();
   const newPin = newPinInput.value.trim();
 
-  // 관리자 권한 확인 (현재 PIN 일치 여부)
-  if (currentInput !== currentSavedPin) {
-    settingsError.textContent = '현재 PIN 번호가 일치하지 않습니다. (관리자만 변경 가능)';
+  // 기존 PIN이 설정된 경우에만 현재 PIN 일치 여부 확인
+  if (currentSavedPin && currentInput !== currentSavedPin) {
+    settingsError.textContent = '현재 PIN 번호가 일치하지 않습니다.';
     settingsError.classList.remove('hidden');
     currentPinInput.focus();
     return;
@@ -231,7 +229,7 @@ savePinBtn.addEventListener('click', () => {
   // PIN 갱신 및 인증 유지
   localStorage.setItem('family_pin', newPin);
   localStorage.setItem('family_authenticated', 'true');
-  alert(`✅ 가족 PIN 번호가 [${newPin}]으로 성공적으로 변경되었습니다.`);
+  alert('✅ 기기 잠금 PIN 번호가 성공적으로 저장되었습니다.');
   settingsModal.classList.add('hidden');
 });
 

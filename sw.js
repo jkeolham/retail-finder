@@ -1,5 +1,5 @@
-// sw.js - Service Worker for Retail PWA (v13: Hide Default PIN Hint)
-const CACHE_NAME = 'retail-pwa-v13';
+// sw.js - Service Worker for Retail PWA (v14: Remove hardcoded default PIN)
+const CACHE_NAME = 'retail-pwa-v14';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
