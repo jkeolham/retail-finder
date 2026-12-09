@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>주변 매장 상품 찾기</title>
+
+  <!-- PWA & Mobile Meta Tags -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#3B82F6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="주변 매장 상품 찾기">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS for Map Picking -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#3B82F6',
+            daiso: '#EF4444',
+            olive: '#059669'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* iOS 상하단 노치 대응 */
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-gray-800 antialiased min-h-screen flex flex-col font-sans">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-gray-100 shadow-xs px-4 py-3">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 via-pink-500 to-red-500 flex items-center justify-center text-white font-bold text-sm shadow-sm">
+          재고
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold text-gray-900 tracking-tight leading-tight">주변 매장 상품 찾기</h1>
+          <p class="text-[10px] text-gray-400 font-medium">다이소 · 올리브영 · 편의점 4사 · 쿠팡 로켓</p>
+        </div>
+      </div>
+      <button id="settings-btn" type="button" class="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition">
+        ⚙️
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-md w-full mx-auto p-4 space-y-4">
+
+    <!-- Store Filter Tabs (가로 스크롤 가능 칩) -->
+    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold scrollbar-none" style="-webkit-overflow-scrolling: touch;">
+      <button id="tab-all" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-blue-600 text-white shadow-sm shrink-0 transition" data-tab="all">
+        통합 전체
+      </button>
+      <button id="tab-daiso" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-white text-gray-600 border border-gray-200 shrink-0 hover:bg-gray-50 transition" data-tab="daiso">
+        🔴 다이소
+      </button>
+      <button id="tab-olive" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-white text-gray-600 border border-gray-200 shrink-0 hover:bg-gray-50 transition" data-tab="oliveyoung">
+        🟢 올리브영
+      </button>
+      <button id="tab-cvs" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-white text-gray-600 border border-gray-200 shrink-0 hover:bg-gray-50 transition" data-tab="cvs">
+        🏪 편의점 전체
+      </button>
+      <button id="tab-gs25" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-white text-gray-600 border border-gray-200 shrink-0 hover:bg-gray-50 transition" data-tab="gs25">
+        🔵 GS25
+      </button>
+      <button id="tab-cu" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-white text-gray-600 border border-gray-200 shrink-0 hover:bg-gray-50 transition" data-tab="cu">
+        🟣 CU
+      </button>
+      <button id="tab-seven" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-white text-gray-600 border border-gray-200 shrink-0 hover:bg-gray-50 transition" data-tab="seveneleven">
+        🟢 세븐
+      </button>
+      <button id="tab-emart24" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-white text-gray-600 border border-gray-200 shrink-0 hover:bg-gray-50 transition" data-tab="emart24">
+        🟡 이마트24
+      </button>
+      <button id="tab-coupang" type="button" class="tab-chip px-3 py-1.5 rounded-xl bg-white text-gray-600 border border-gray-200 shrink-0 hover:bg-gray-50 transition" data-tab="coupang">
+        🚀 쿠팡 로켓
+      </button>
+    </div>
+
+    <!-- Search Form Card -->
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3">
+      <form id="search-form" class="space-y-3">
+        <!-- 상품명 입력 -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">검색할 상품</label>
+          <div class="relative">
+            <input id="query-input" type="text" placeholder="예: 물티슈, 핸드크림, 틴셀, 립밤..."
+                   class="w-full pl-9 pr-4 py-2.5 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-gray-50/50">
+            <span class="absolute left-3 top-2.5 text-gray-400 text-sm">🔎</span>
+          </div>
+        </div>
+
+        <!-- 기준 위치 입력 & 지도/GPS 버튼 -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-gray-600">기준 위치 / 동네</label>
+            <span id="gps-status" class="text-[11px] text-blue-600 font-medium"></span>
+          </div>
+          <div class="flex gap-1.5">
+            <div class="relative flex-1">
+              <input id="location-input" type="text" placeholder="동 이름 또는 역명 (예: 중앙동, 과천, 강남역)..."
+                     class="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-gray-50/50">
+              <span class="absolute left-3 top-2.5 text-gray-400 text-sm">📍</span>
+            </div>
+            <button id="map-picker-btn" type="button"
+                    class="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs rounded-xl border border-gray-200 transition flex items-center gap-1 shrink-0">
+              <span>🗺️ 지도</span>
+            </button>
+            <button id="gps-btn" type="button"
+                    class="px-3 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-xl border border-blue-200 transition flex items-center gap-1 shrink-0">
+              <span>📍 내 위치</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 검색 버튼 -->
+        <button type="submit"
+                class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm rounded-xl shadow-md shadow-blue-500/20 active:scale-[0.99] transition">
+          실시간 재고 조회하기
+        </button>
+      </form>
+
+      <!-- 최근 검색어 -->
+      <div id="recent-searches" class="pt-2"></div>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div id="loading-indicator" class="hidden py-12 text-center space-y-3">
+      <div class="inline-block w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+      <p class="text-xs text-gray-500 font-medium">매장별 실시간 재고 전산망 조회 중...</p>
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="py-12 text-center text-gray-400 space-y-2">
+      <div class="text-4xl">🛍️</div>
+      <p class="text-xs font-medium">원하시는 상품명과 동네를 입력해 재고를 찾아보세요.</p>
+      <p class="text-[11px] text-gray-400">다이소와 올리브영 매장의 실시간 재고를 한 번에 조회합니다.</p>
+    </div>
+
+    <!-- Results Container -->
+    <div id="results-container"></div>
+
+    <!-- PWA Install Tip Banner -->
+    <div class="p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl border border-blue-100 text-xs text-gray-600 space-y-1">
+      <div class="font-bold text-blue-900 flex items-center gap-1">
+        <span>📲 홈 화면에 앱으로 추가하는 법</span>
+      </div>
+      <p class="text-[11px] leading-relaxed text-gray-600">
+        • <b>아이폰</b>: Safari 하단 <b>[공유(↑)]</b> ➔ <b>[홈 화면에 추가]</b><br>
+        • <b>안드로이드</b>: Chrome 우상단 <b>[메뉴(⋮)]</b> ➔ <b>[앱 설치]</b> 또는 <b>[홈 화면에 추가]</b>
+      </p>
+    </div>
+
+  </main>
+
+  <!-- PIN Auth Modal -->
+  <div id="pin-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl text-center space-y-4">
+      <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center text-xl mx-auto">
+        🔒
+      </div>
+      <div>
+        <h3 class="text-base font-extrabold text-gray-900">가족 인증</h3>
+        <p class="text-xs text-gray-500 mt-1">우리 가족 전용 PIN 번호(4자리)를 입력해주세요.</p>
+      </div>
+      <div>
+        <input id="pin-input" type="password" maxlength="8" inputmode="numeric" placeholder="PIN 입력"
+               class="w-full text-center text-2xl tracking-widest font-bold py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <p id="pin-error" class="hidden text-xs text-red-500 font-semibold mt-1.5">비밀번호가 올바르지 않습니다.</p>
+      </div>
+      <button id="pin-submit-btn" type="button"
+              class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl transition">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Admin PIN Change) -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-gray-100">
+        <div>
+          <h3 class="text-sm font-extrabold text-gray-900">⚙️ 관리자 PIN 변경</h3>
+          <p class="text-[10px] text-gray-400">관리자(나)만 PIN 번호를 변경할 수 있습니다.</p>
+        </div>
+        <button id="close-settings-btn" class="text-gray-400 hover:text-gray-600 text-lg p-1">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <!-- 현재 PIN 확인 -->
+        <div>
+          <label class="block text-[11px] font-semibold text-gray-600 mb-1">현재 PIN (관리자 확인)</label>
+          <input id="current-pin-input" type="password" maxlength="8" inputmode="numeric" placeholder="현재 PIN 번호 입력"
+                 class="w-full text-center text-base font-bold py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50/50">
+        </div>
+
+        <!-- 새로운 PIN 입력 -->
+        <div>
+          <label class="block text-[11px] font-semibold text-gray-600 mb-1">새로운 PIN (4자리 이상)</label>
+          <input id="new-pin-input" type="password" maxlength="8" inputmode="numeric" placeholder="새로운 PIN 입력"
+                 class="w-full text-center text-base font-bold py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50/50">
+        </div>
+
+        <p id="settings-error" class="hidden text-xs text-red-500 font-semibold text-center leading-snug"></p>
+      </div>
+
+      <button id="save-pin-btn" type="button"
+              class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition">
+        PIN 번호 변경 저장
+      </button>
+    </div>
+  </div>
+
+  <!-- Map Picker Modal -->
+  <div id="map-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl p-4 max-w-sm w-full shadow-2xl space-y-3 flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between pb-2 border-b border-gray-100">
+        <div>
+          <h3 class="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+            <span>🗺️ 지도에서 위치 선택</span>
+          </h3>
+          <p class="text-[11px] text-gray-400">지도를 터치하거나 드래그하여 기준 위치를 찍어보세요.</p>
+        </div>
+        <button id="close-map-btn" type="button" class="text-gray-400 hover:text-gray-600 text-lg p-1">✕</button>
+      </div>
+
+      <!-- Map Container -->
+      <div class="relative w-full h-72 rounded-2xl overflow-hidden border border-gray-200">
+        <div id="map-view" class="w-full h-full"></div>
+        <!-- Center Crosshair/Pin Indicator -->
+        <div class="absolute inset-0 pointer-events-none flex items-center justify-center z-[500]">
+          <div class="text-3xl -translate-y-4 filter drop-shadow-md">📍</div>
+        </div>
+      </div>
+
+      <!-- Current Selected Address Box -->
+      <div class="bg-blue-50/80 border border-blue-200/80 rounded-xl p-2.5 text-center">
+        <div class="text-[10px] text-blue-500 font-semibold mb-0.5">선택된 동 / 행정구역</div>
+        <div id="map-address-display" class="text-sm font-extrabold text-blue-900 truncate">
+          지도를 움직여 위치를 정해주세요
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex gap-2 pt-1">
+        <button id="map-my-gps-btn" type="button"
+                class="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs rounded-xl transition flex items-center gap-1 shrink-0">
+          📍 내 GPS
+        </button>
+        <button id="confirm-map-btn" type="button"
+                class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-500/20 transition">
+          이 동네로 선택하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js?v=13"></script>
+</body>
+</html>
